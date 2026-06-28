@@ -1,0 +1,264 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Claims against the Crown &mdash; Public Accounts of Canada</title>
+    <meta name="description" content="Interactive dashboard of payments of claims against the Crown as reported in the Public Accounts of Canada, 2006&ndash;2025.">
+    <meta name="keywords" content="Canada, government claims, public accounts, crown liability, federal spending, lawsuits">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loadingOverlay">
+    <img src="wizred.png" alt="WizRed" style="height:54px;object-fit:contain;opacity:.7;">
+    <div class="spinner"></div>
+    <div class="loading-text">Loading Public Accounts Data&hellip;</div>
+</div>
+
+<!-- HEADER -->
+<header class="header" id="pageHeader">
+    <div class="header-inner">
+        <div class="header-left">
+            <img src="wizred.png" alt="WizRed" class="brand-logo" id="brandLogo">
+            <div class="brand-text">
+                <h1 class="brand-title">Payments of Claims against the Crown &mdash; <span>Public Accounts of Canada</span></h1>
+                <div class="brand-subtitle">Federal Government Crown Liability Reporting &middot; 2006&ndash;2025 &middot; Open Canada Data</div>
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="data-status" id="dataStatus">&#9201; Loading&hellip;</div>
+            <a href="https://open.canada.ca/data/en/dataset/d7ea1810-69d6-4934-a5ad-1cfdce27d45b/resource/d50350dd-6a48-4f41-814f-62d28cd65b3f"
+               target="_blank" rel="noopener noreferrer" class="btn-icon" title="Source Data">&#128202; Source</a>
+            <button id="themeToggle" class="btn-icon" title="Toggle Light/Dark Mode">&#127764; Dark</button>
+        </div>
+    </div>
+</header>
+
+<!-- CONTROLS -->
+<section class="controls-bar" id="controlsBar">
+    <div class="controls-inner">
+
+        <div class="ctrl-group">
+            <span class="ctrl-label">Year From</span>
+            <input type="number" id="yearFrom" min="2006" max="2025" value="2006" step="1">
+        </div>
+
+        <div class="ctrl-group">
+            <span class="ctrl-label">Year To</span>
+            <input type="number" id="yearTo" min="2006" max="2025" value="2025" step="1">
+        </div>
+
+        <div class="ctrl-group">
+            <span class="ctrl-label">Portfolio (Parent)</span>
+            <div class="select-wrap">
+                <select id="portfolioFilter"><option value="">&lsaquo;All Portfolios&rsaquo;</option></select>
+            </div>
+        </div>
+
+        <div class="ctrl-group">
+            <span class="ctrl-label">Department (Child)</span>
+            <div class="select-wrap">
+                <select id="deptFilter"><option value="">&lsaquo;All Departments&rsaquo;</option></select>
+            </div>
+        </div>
+
+        <div class="ctrl-group">
+            <span class="ctrl-label">Search Claim / Payee</span>
+            <div class="search-wrap">
+                <span class="search-icon">&#128269;</span>
+                <input type="text" id="searchBox" placeholder="Filter by claim type or payee&hellip;">
+            </div>
+        </div>
+
+        <div class="ctrl-group">
+            <span class="ctrl-label">&nbsp;</span>
+            <button class="btn-reset" id="resetBtn">&#8634; Reset</button>
+        </div>
+
+    </div>
+</section>
+
+<!-- KPI STRIP -->
+<div class="summary-strip" id="kpiStrip">
+    <div class="kpi-card gold">
+        <div class="kpi-icon">&#9878;</div>
+        <div class="kpi-body">
+            <div class="kpi-value" id="kpiTotalPaid">-</div>
+            <div class="kpi-label">Total Paid</div>
+        </div>
+    </div>
+    <div class="kpi-card blue">
+        <div class="kpi-icon">&#128196;</div>
+        <div class="kpi-body">
+            <div class="kpi-value" id="kpiRecordCount">-</div>
+            <div class="kpi-label">Claims</div>
+        </div>
+    </div>
+    <div class="kpi-card purple">
+        <div class="kpi-icon">&#127970;</div>
+        <div class="kpi-body">
+            <div class="kpi-value" id="kpiDeptCount">-</div>
+            <div class="kpi-label">Departments</div>
+        </div>
+    </div>
+    <div class="kpi-card rose">
+        <div class="kpi-icon">&#128198;</div>
+        <div class="kpi-body">
+            <div class="kpi-value" id="kpiAvgPerClaim">-</div>
+            <div class="kpi-label">Avg per Claim</div>
+        </div>
+    </div>
+    <div class="kpi-card green">
+        <div class="kpi-icon">&#128200;</div>
+        <div class="kpi-body">
+            <div class="kpi-value" id="kpiLargestClaim">-</div>
+            <div class="kpi-label">Largest Claim</div>
+        </div>
+    </div>
+</div>
+
+<!-- CHARTS + TABLES -->
+<div class="main-wrap">
+
+    <!-- Trend over time (full width) -->
+    <div class="chart-card full-width">
+        <div class="chart-card-header">
+            <div>
+                <div class="chart-title">Total Payments per Year</div>
+                <div class="chart-subtitle">Annual Crown liability payments &mdash; trend over selected range</div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="trendChart"></canvas>
+            <img src="wizred.png" class="chart-watermark" alt="">
+        </div>
+    </div>
+
+    <!-- Top 10 Departments -->
+    <div class="chart-card">
+        <div class="chart-card-header">
+            <div>
+                <div class="chart-title">Top 10 Departments by Total Paid</div>
+                <div class="chart-subtitle">Departments with highest Crown liability payments</div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="top10Chart"></canvas>
+            <img src="wizred.png" class="chart-watermark" alt="">
+        </div>
+    </div>
+
+    <!-- Portfolio breakdown -->
+    <div class="chart-card">
+        <div class="chart-card-header">
+            <div>
+                <div class="chart-title">Payments by Portfolio</div>
+                <div class="chart-subtitle">Crown liability payments grouped by portfolio</div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="portfolioChart"></canvas>
+            <img src="wizred.png" class="chart-watermark" alt="">
+        </div>
+    </div>
+
+    <!-- Claims per year bar chart -->
+    <div class="chart-card">
+        <div class="chart-card-header">
+            <div>
+                <div class="chart-title">Number of Claims per Year</div>
+                <div class="chart-subtitle">Volume of individual claims settled annually</div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="claimsCountChart"></canvas>
+            <img src="wizred.png" class="chart-watermark" alt="">
+        </div>
+    </div>
+
+    <!-- Claim Type donut -->
+    <div class="chart-card">
+        <div class="chart-card-header">
+            <div>
+                <div class="chart-title">Claim Type Distribution</div>
+                <div class="chart-subtitle">Top 8 claim types by payment value</div>
+            </div>
+        </div>
+        <div class="chart-container">
+            <canvas id="claimTypeChart"></canvas>
+            <img src="wizred.png" class="chart-watermark" alt="">
+        </div>
+    </div>
+
+    <!-- Top 10 Departments table (full width) -->
+    <div class="table-card full-width">
+        <div class="table-header">
+            <div class="table-title">Top 10 Departments &mdash; Detailed View</div>
+            <div class="table-count" id="top10Count"></div>
+        </div>
+        <div class="data-table-wrap">
+            <table class="data-table" id="top10Table">
+                <thead>
+                    <tr>
+                        <th class="rank">#</th>
+                        <th data-col="dept">Department</th>
+                        <th data-col="portfolio">Portfolio</th>
+                        <th data-col="claims">Claims</th>
+                        <th data-col="total">Total Paid</th>
+                        <th data-col="avg">Avg per Claim</th>
+                        <th>Share</th>
+                    </tr>
+                </thead>
+                <tbody id="top10Body">
+                    <tr><td colspan="7" class="no-data">Loading&hellip;</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Transaction detail table (full width) -->
+    <div class="table-card full-width">
+        <div class="table-header">
+            <div class="table-title">Claims Detail</div>
+            <div class="table-count" id="detailCount"></div>
+        </div>
+        <div class="data-table-wrap">
+            <table class="data-table" id="detailTable">
+                <thead>
+                    <tr>
+                        <th data-col="year">Year</th>
+                        <th data-col="dept">Department</th>
+                        <th data-col="portfolio">Portfolio</th>
+                        <th data-col="claimType">Claim Type</th>
+                        <th data-col="holder">Holder-in-Trust</th>
+                        <th data-col="payee">Payee</th>
+                        <th data-col="amount">Amount</th>
+                    </tr>
+                </thead>
+                <tbody id="detailBody">
+                    <tr><td colspan="7" class="no-data">Loading&hellip;</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="pagination" id="detailPagination"></div>
+    </div>
+
+</div><!-- /main-wrap -->
+
+<!-- FOOTER -->
+<footer class="footer">
+    <div class="footer-copy">&copy; 2025 WizRed &mdash; Data: Public Accounts of Canada</div>
+    <a class="footer-link" href="https://open.canada.ca/data/en/dataset/d7ea1810-69d6-4934-a5ad-1cfdce27d45b/resource/d50350dd-6a48-4f41-814f-62d28cd65b3f"
+       target="_blank" rel="noopener noreferrer">
+        Source: Open Canada &mdash; Payments of Claims against the Crown
+    </a>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
